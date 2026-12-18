@@ -10,6 +10,7 @@ import {
   type GameResult,
 } from "../xiangqi/movegen.ts";
 import {
+  PIECE_ASSET,
   PIECE_GLYPH,
   pieceColor,
   START_FEN,
@@ -47,12 +48,6 @@ app.innerHTML = `
     </header>
     <div class="board-wrap">
       <svg class="board" id="board" viewBox="0 0 9 10" preserveAspectRatio="xMidYMid meet">
-        <defs>
-          <radialGradient id="disc-fill" cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stop-color="#fffaf1" />
-            <stop offset="100%" stop-color="#f3e2c4" />
-          </radialGradient>
-        </defs>
         <g id="lines"></g>
         <g id="cells"></g>
       </svg>
@@ -277,11 +272,12 @@ function render(): void {
       if (classes.includes("capture")) {
         parts.push(`<circle class="capture-mark" cx="${cx}" cy="${cy}" r="0.39" />`);
       }
+      if (classes.includes("selected")) {
+        parts.push(`<circle class="selected-ring" cx="${cx}" cy="${cy}" r="0.45" />`);
+      }
       if (piece) {
-        const color = pieceColor(piece) === "w" ? "red" : "black";
         parts.push(
-          `<circle class="disc ${color}" cx="${cx}" cy="${cy}" r="0.42" />`,
-          `<text class="glyph ${color}" x="${cx}" y="${cy}" font-size="0.46" dy="0.02">${PIECE_GLYPH[piece]}</text>`,
+          `<image class="piece-art" href="${PIECE_ASSET[piece]}" x="${col + 0.08}" y="${row + 0.08}" width="0.84" height="0.84" />`,
         );
       }
       parts.push("</g>");
@@ -365,15 +361,17 @@ function showGhost(x: number, y: number): void {
   if (!piece) return;
   if (!ghost) {
     ghost = document.createElement("div");
-    ghost.className = `ghost ${pieceColor(piece) === "w" ? "red" : "black"}`;
-    ghost.textContent = PIECE_GLYPH[piece];
+    ghost.className = "ghost";
+    const img = document.createElement("img");
+    img.src = PIECE_ASSET[piece];
+    img.alt = PIECE_GLYPH[piece];
+    ghost.append(img);
     const cell = boardSvg.getBoundingClientRect().width / 9;
     const disc = cell * 0.84;
     ghost.style.width = `${disc}px`;
     ghost.style.height = `${disc}px`;
     ghost.style.marginLeft = `${-disc / 2}px`;
     ghost.style.marginTop = `${-disc / 2}px`;
-    ghost.style.fontSize = `${cell * 0.46}px`;
     document.body.append(ghost);
   }
   ghost.style.left = `${x}px`;

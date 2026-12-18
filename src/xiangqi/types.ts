@@ -58,6 +58,24 @@ export const PIECE_GLYPH: Record<Piece, string> = {
   p: "卒",
 };
 
+/** Whole-piece SVGs: disc and glyph are one image so they cannot drift. */
+export const PIECE_ASSET: Record<Piece, string> = {
+  K: "/pieces/red-shuai.svg",
+  A: "/pieces/red-shi.svg",
+  B: "/pieces/red-xiang.svg",
+  N: "/pieces/red-ma.svg",
+  R: "/pieces/red-che.svg",
+  C: "/pieces/red-pao.svg",
+  P: "/pieces/red-bing.svg",
+  k: "/pieces/black-jiang.svg",
+  a: "/pieces/black-shi.svg",
+  b: "/pieces/black-xiang.svg",
+  n: "/pieces/black-ma.svg",
+  r: "/pieces/black-che.svg",
+  c: "/pieces/black-pao.svg",
+  p: "/pieces/black-zu.svg",
+};
+
 export function opposite(color: Color): Color {
   return color === "w" ? "b" : "w";
 }
