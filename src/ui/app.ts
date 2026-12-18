@@ -46,11 +46,16 @@ app.innerHTML = `
       </div>
     </header>
     <div class="board-wrap">
-      <div class="board" id="board">
-        <svg class="grid" id="grid" viewBox="0 0 9 10" preserveAspectRatio="none"></svg>
-        <div class="river" aria-hidden="true"><span>楚河</span><span>汉界</span></div>
-        <div class="squares" id="squares"></div>
-      </div>
+      <svg class="board" id="board" viewBox="0 0 9 10" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="disc-fill" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#fffaf1" />
+            <stop offset="100%" stop-color="#f3e2c4" />
+          </radialGradient>
+        </defs>
+        <g id="lines"></g>
+        <g id="cells"></g>
+      </svg>
     </div>
     <footer class="bottom">
       <div class="controls">
@@ -76,8 +81,9 @@ app.innerHTML = `
 
 const statusEl = must("#status");
 const noteEl = must("#note");
-const squaresEl = must("#squares");
-const gridEl = must("#grid");
+const boardSvg = mustSvg("#board");
+const linesEl = mustSvg("#lines");
+const cellsEl = mustSvg("#cells");
 const playRed = mustButton("#play-red");
 const playBlack = mustButton("#play-black");
 const newGame = mustButton("#new-game");
@@ -238,42 +244,50 @@ function render(): void {
           .map((move) => `${move.to.file},${move.to.rank}`)
       : [],
   );
-  squaresEl.replaceChildren();
+  const parts: string[] = [];
   for (let row = 0; row < 10; row += 1) {
     for (let col = 0; col < 9; col += 1) {
       const square = fromScreen(col, row);
       const piece = position.board[square.rank][square.file];
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "sq";
-      button.dataset.file = String(square.file);
-      button.dataset.rank = String(square.rank);
+      const cx = col + 0.5;
+      const cy = row + 0.5;
       const key = `${square.file},${square.rank}`;
-      if (dests.has(key)) button.classList.add(piece ? "capture" : "dest");
-      if (
-        selected &&
-        selected.file === square.file &&
-        selected.rank === square.rank
-      ) {
-        button.classList.add("selected");
+      const classes = ["cell"];
+      if (dests.has(key)) classes.push(piece ? "capture" : "dest");
+      if (selected && selected.file === square.file && selected.rank === square.rank) {
+        classes.push("selected");
       }
       if (
         lastMove &&
         ((lastMove.from.file === square.file && lastMove.from.rank === square.rank) ||
           (lastMove.to.file === square.file && lastMove.to.rank === square.rank))
       ) {
-        button.classList.add("last");
+        classes.push("last");
       }
-      button.setAttribute("aria-label", labelFor(square, piece));
+      parts.push(
+        `<g class="${classes.join(" ")}" data-file="${square.file}" data-rank="${square.rank}" role="button" aria-label="${labelFor(square, piece)}">`,
+        `<rect class="hit" x="${col}" y="${row}" width="1" height="1" />`,
+      );
+      if (classes.includes("last")) {
+        parts.push(`<rect class="last-mark" x="${col + 0.12}" y="${row + 0.12}" width="0.76" height="0.76" rx="0.08" />`);
+      }
+      if (classes.includes("dest")) {
+        parts.push(`<circle class="dest-mark" cx="${cx}" cy="${cy}" r="0.14" />`);
+      }
+      if (classes.includes("capture")) {
+        parts.push(`<circle class="capture-mark" cx="${cx}" cy="${cy}" r="0.39" />`);
+      }
       if (piece) {
-        const disc = document.createElement("span");
-        disc.className = `piece ${pieceColor(piece) === "w" ? "red" : "black"}`;
-        disc.textContent = PIECE_GLYPH[piece];
-        button.append(disc);
+        const color = pieceColor(piece) === "w" ? "red" : "black";
+        parts.push(
+          `<circle class="disc ${color}" cx="${cx}" cy="${cy}" r="0.42" />`,
+          `<text class="glyph ${color}" x="${cx}" y="${cy}" font-size="0.46" dy="0.02">${PIECE_GLYPH[piece]}</text>`,
+        );
       }
-      squaresEl.append(button);
+      parts.push("</g>");
     }
   }
+  cellsEl.innerHTML = parts.join("");
 }
 
 let dragFrom: Square | null = null;
@@ -282,7 +296,7 @@ let dragX = 0;
 let dragY = 0;
 let ghost: HTMLElement | null = null;
 
-squaresEl.addEventListener("pointerdown", (event) => {
+boardSvg.addEventListener("pointerdown", (event) => {
   if (!humanTurn() || event.button > 0) return;
   const square = squareAt(event.clientX, event.clientY);
   if (!square) return;
@@ -292,11 +306,11 @@ squaresEl.addEventListener("pointerdown", (event) => {
   dragMoved = false;
   dragX = event.clientX;
   dragY = event.clientY;
-  squaresEl.setPointerCapture(event.pointerId);
+  boardSvg.setPointerCapture(event.pointerId);
   event.preventDefault();
 });
 
-squaresEl.addEventListener("pointerup", (event) => {
+boardSvg.addEventListener("pointerup", (event) => {
   const target = squareAt(event.clientX, event.clientY);
   const from = dragFrom;
   const moved = dragMoved;
@@ -312,7 +326,7 @@ squaresEl.addEventListener("pointerup", (event) => {
   if (target) onTap(target);
 });
 
-squaresEl.addEventListener("pointermove", (event) => {
+boardSvg.addEventListener("pointermove", (event) => {
   if (!dragFrom) return;
   if (Math.hypot(event.clientX - dragX, event.clientY - dragY) > 12) {
     dragMoved = true;
@@ -353,7 +367,7 @@ function showGhost(x: number, y: number): void {
     ghost = document.createElement("div");
     ghost.className = `ghost ${pieceColor(piece) === "w" ? "red" : "black"}`;
     ghost.textContent = PIECE_GLYPH[piece];
-    const cell = squaresEl.querySelector(".sq")?.getBoundingClientRect().width ?? 40;
+    const cell = boardSvg.getBoundingClientRect().width / 9;
     const disc = cell * 0.84;
     ghost.style.width = `${disc}px`;
     ghost.style.height = `${disc}px`;
@@ -368,7 +382,7 @@ function showGhost(x: number, y: number): void {
 
 function squareAt(x: number, y: number): Square | null {
   const hit = document.elementFromPoint(x, y);
-  const node = hit instanceof Element ? hit.closest<HTMLElement>(".sq") : null;
+  const node = hit instanceof Element ? hit.closest<SVGGElement>("[data-file]") : null;
   if (!node) return null;
   const file = Number(node.dataset.file);
   const rank = Number(node.dataset.rank);
@@ -425,7 +439,7 @@ function labelFor(square: Square, piece: Piece | null): string {
 function drawGrid(): void {
   const parts: string[] = [];
   const line = (x1: number, y1: number, x2: number, y2: number) =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#6a4324" stroke-width="0.045" stroke-linecap="square"/>`;
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
   for (let i = 0; i < 10; i += 1) {
     const y = i + 0.5;
     parts.push(line(0.5, y, 8.5, y));
@@ -441,12 +455,22 @@ function drawGrid(): void {
   parts.push(line(5.5, 0.5, 3.5, 2.5));
   parts.push(line(3.5, 7.5, 5.5, 9.5));
   parts.push(line(5.5, 7.5, 3.5, 9.5));
-  gridEl.innerHTML = parts.join("");
+  parts.push(
+    `<text class="river-label" x="2.3" y="5" font-size="0.38">楚河</text>`,
+    `<text class="river-label" x="6.7" y="5" font-size="0.38">汉界</text>`,
+  );
+  linesEl.innerHTML = parts.join("");
 }
 
 function must(selector: string): HTMLElement {
   const node = app?.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>(selector);
   if (!node) throw new Error(`缺少 ${selector}`);
+  return node;
+}
+
+function mustSvg(selector: string): SVGElement {
+  const node = app?.querySelector(selector) ?? document.querySelector(selector);
+  if (!(node instanceof SVGElement)) throw new Error(`缺少 ${selector}`);
   return node;
 }
 

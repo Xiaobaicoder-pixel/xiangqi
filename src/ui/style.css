@@ -78,10 +78,10 @@ h1 {
 }
 
 .board {
-  position: relative;
-  container-type: inline-size;
+  display: block;
   width: min(100%, calc((100dvh - 11.25rem) * 0.9));
   max-height: 100%;
+  height: auto;
   aspect-ratio: 9 / 10;
   background:
     radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.28), transparent 40%),
@@ -91,89 +91,72 @@ h1 {
   box-shadow: inset 0 0 0 1px rgba(255, 244, 214, 0.45);
   touch-action: none;
   user-select: none;
+  overflow: visible;
 }
 
-.grid, .squares {
-  position: absolute;
-  inset: 0;
+.board line {
+  stroke: var(--line);
+  stroke-width: 0.045;
+  stroke-linecap: square;
+  fill: none;
+  pointer-events: none;
 }
 
-.grid { pointer-events: none; }
-
-.squares {
-  display: grid;
-  grid-template-columns: repeat(9, 1fr);
-  grid-template-rows: repeat(10, 1fr);
-}
-
-.sq {
-  appearance: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  display: grid;
-  place-items: center;
-  position: relative;
+.hit {
+  fill: transparent;
   cursor: pointer;
-  min-width: 0;
-  min-height: 0;
 }
 
-.sq.last::after {
-  content: "";
-  position: absolute;
-  inset: 12%;
-  border-radius: 6px;
-  background: var(--last);
-  z-index: 0;
+.last-mark {
+  fill: var(--last);
+  pointer-events: none;
 }
 
-.sq.dest::before,
-.sq.capture::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  border-radius: 50%;
-}
-
-.sq.dest::before {
-  width: 28%;
-  height: 28%;
-  background: var(--spot);
+.dest-mark {
+  fill: var(--spot);
   opacity: 0.9;
+  pointer-events: none;
 }
 
-.sq.capture::before {
-  width: 78%;
-  height: 78%;
-  border: 3px solid var(--spot);
-  background: transparent;
+.capture-mark {
+  fill: none;
+  stroke: var(--spot);
+  stroke-width: 0.055;
+  pointer-events: none;
 }
 
-.piece {
-  position: relative;
-  z-index: 2;
-  width: 84%;
-  height: 84%;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at 35% 30%, #fffaf1, #f3e2c4 70%);
-  border: 0.08em solid currentColor;
-  box-shadow: 0 0.04em 0.08em rgba(0, 0, 0, 0.28);
+.disc {
+  fill: url(#disc-fill);
+  stroke-width: 0.045;
+  pointer-events: none;
+}
+
+.disc.red { stroke: var(--red); }
+.disc.black { stroke: var(--black); }
+
+.cell.selected .disc {
+  stroke: var(--select);
+  stroke-width: 0.09;
+}
+
+.glyph {
   font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
-  /* One board-width query unit is 1% of the board. A cell is 1/9 of that width. */
-  font-size: calc(100cqi / 9 * 0.46);
   font-weight: 700;
-  line-height: 1;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
 }
 
-.piece.red { color: var(--red); }
-.piece.black { color: var(--black); }
+.glyph.red { fill: var(--red); }
+.glyph.black { fill: var(--black); }
 
-.sq.selected .piece {
-  box-shadow: 0 0 0 0.12em var(--select), 0 0.04em 0.08em rgba(0, 0, 0, 0.28);
+.river-label {
+  fill: rgba(90, 54, 24, 0.78);
+  font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
 }
 
 .ghost {
@@ -190,6 +173,9 @@ h1 {
   line-height: 1;
   opacity: 0.92;
 }
+
+.ghost.red { color: var(--red); }
+.ghost.black { color: var(--black); }
 
 .bottom {
   display: flex;
@@ -245,23 +231,6 @@ button:disabled { opacity: 0.45; }
 }
 
 .legal a { color: inherit; }
-
-.river {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 45%;
-  height: 10%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
-  z-index: 1;
-  font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
-  font-size: clamp(12px, 3.4vw, 18px);
-  letter-spacing: 0.28em;
-  color: rgba(90, 54, 24, 0.78);
-}
 
 @media (max-width: 420px) {
   .top { padding-inline: 10px; }
