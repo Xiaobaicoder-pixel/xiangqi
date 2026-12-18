@@ -1,0 +1,381 @@
+diff --git a/src/engine.cpp b/src/engine.cpp
+index ed261ed..192f3db 100644
+--- a/src/engine.cpp
++++ b/src/engine.cpp
+@@ -45,7 +45,13 @@ namespace Stockfish {
+ 
+ namespace NN = Eval::NNUE;
+ 
++#if defined(PIKAFISH_SINGLE_THREAD)
++// The browser build runs the search on the caller. Extra Thread objects would
++// still try to share a single call stack, so the UCI option is capped at 1.
++int MaxThreads = 1;
++#else
+ int MaxThreads = std::max(1024, 4 * int(get_hardware_concurrency()));
++#endif
+ 
+ // The default configuration will attempt to group L3 domains up to 32 threads.
+ // This size was found to be a good balance between the Elo gain of increased
+diff --git a/src/numa.h b/src/numa.h
+index 9669169..1e68d78 100644
+--- a/src/numa.h
++++ b/src/numa.h
+@@ -76,6 +76,9 @@ using CpuIndex  = usize;
+ using NumaIndex = usize;
+ 
+ inline CpuIndex get_hardware_concurrency() {
++#if defined(PIKAFISH_SINGLE_THREAD)
++    return 1;
++#else
+     CpuIndex concurrency = std::thread::hardware_concurrency();
+ 
+     // Get all processors across all processor groups on windows, since
+@@ -86,6 +89,7 @@ inline CpuIndex get_hardware_concurrency() {
+ #endif
+ 
+     return concurrency;
++#endif
+ }
+ 
+ inline const CpuIndex SYSTEM_THREADS_NB = std::max<CpuIndex>(1, get_hardware_concurrency());
+@@ -932,6 +936,11 @@ class NumaConfig {
+ 
+     template<typename FuncT>
+     void execute_on_numa_node(NumaIndex n, FuncT&& f) const {
++#if defined(PIKAFISH_SINGLE_THREAD)
++        // One thread only: run the job here instead of pthread_create.
++        (void) n;
++        std::forward<FuncT>(f)();
++#else
+         NativeThread th = create_native_thread(NativeThreadOptions{}, [this, &f, n]() {
+             bind_current_thread_to_numa_node(n);
+             std::forward<FuncT>(f)();
+@@ -944,6 +953,7 @@ class NumaConfig {
+         }
+ 
+         th.join();
++#endif
+     }
+ 
+     std::vector<std::set<CpuIndex>> nodes;
+diff --git a/src/thread.cpp b/src/thread.cpp
+index 9a8623e..991aed5 100644
+--- a/src/thread.cpp
++++ b/src/thread.cpp
+@@ -53,10 +53,21 @@ Thread::Thread(Search::SharedState&                   sharedState,
+                OptionalThreadToNumaNodeBinder         binder) :
+     idx(n),
+     idxInNuma(numaN),
+-    totalNuma(totalNumaCount),
++    totalNuma(totalNumaCount)
++#if !defined(PIKAFISH_SINGLE_THREAD)
++    ,
+     stdThread(
+-      create_native_thread(NativeThreadOptions{}.setLargeStack(true), &Thread::idle_loop, this)) {
+-
++      create_native_thread(NativeThreadOptions{}.setLargeStack(true), &Thread::idle_loop, this))
++#endif
++{
++
++#if defined(PIKAFISH_SINGLE_THREAD)
++    // No pthread. Allocate the worker and run every later job on this thread.
++    numaAccessToken = binder();
++    worker          = make_unique_large_page<Search::Worker>(sharedState, std::move(sm), n,
++                                                             idxInNuma, totalNuma, numaAccessToken);
++    (void) searching;
++#else
+     if (!stdThread.joinable())
+     {
+         std::cerr << "Failed to create search thread\n";
+@@ -75,6 +86,7 @@ Thread::Thread(Search::SharedState&                   sharedState,
+     });
+ 
+     wait_for_search_finished();
++#endif
+ }
+ 
+ 
+@@ -82,34 +94,53 @@ Thread::Thread(Search::SharedState&                   sharedState,
+ // for its termination. Thread should be already waiting.
+ Thread::~Thread() {
+ 
++#if defined(PIKAFISH_SINGLE_THREAD)
++    assert(!searching);
++#else
+     assert(!searching);
+ 
+     exit = true;
+     start_searching();
+     stdThread.join();
++#endif
+ }
+ 
+ // Wakes up the thread that will start the search
+ void Thread::start_searching() {
+     assert(worker != nullptr);
++#if defined(PIKAFISH_SINGLE_THREAD)
++    worker->start_searching();
++#else
+     run_custom_job([this]() { worker->start_searching(); });
++#endif
+ }
+ 
+ // Clears the histories for the thread worker (usually before a new game)
+ void Thread::clear_worker() {
+     assert(worker != nullptr);
++#if defined(PIKAFISH_SINGLE_THREAD)
++    worker->clear();
++#else
+     run_custom_job([this]() { worker->clear(); });
++#endif
+ }
+ 
+ // Blocks on the condition variable until the thread has finished searching
+ void Thread::wait_for_search_finished() {
+-
++#if defined(PIKAFISH_SINGLE_THREAD)
++    // Jobs already ran to completion on the caller.
++    return;
++#else
+     std::unique_lock<std::mutex> lk(mutex);
+     cv.wait(lk, [&] { return !searching; });
++#endif
+ }
+ 
+ // Launching a function in the thread
+ void Thread::run_custom_job(std::function<void()> f) {
++#if defined(PIKAFISH_SINGLE_THREAD)
++    f();
++#else
+     {
+         std::unique_lock<std::mutex> lk(mutex);
+         cv.wait(lk, [&] { return !searching; });
+@@ -117,6 +148,7 @@ void Thread::run_custom_job(std::function<void()> f) {
+         searching = true;
+     }
+     cv.notify_one();
++#endif
+ }
+ 
+ void Thread::ensure_network_replicated() { worker->ensure_network_replicated(); }
+@@ -125,6 +157,9 @@ void Thread::ensure_network_replicated() { worker->ensure_network_replicated();
+ // when the thread has no work to do.
+ 
+ void Thread::idle_loop() {
++#if defined(PIKAFISH_SINGLE_THREAD)
++    return;
++#else
+     while (true)
+     {
+         std::unique_lock<std::mutex> lk(mutex);
+@@ -143,6 +178,7 @@ void Thread::idle_loop() {
+         if (job)
+             job();
+     }
++#endif
+ }
+ 
+ Search::SearchManager* ThreadPool::main_manager() { return main_thread()->worker->main_manager(); }
+diff --git a/src/thread.h b/src/thread.h
+index a0b42c7..e16faf2 100644
+--- a/src/thread.h
++++ b/src/thread.h
+@@ -97,11 +97,19 @@ class Thread {
+     std::function<void()>        jobFunc;
+ 
+    private:
+-    std::mutex                mutex;
+-    std::condition_variable   cv;
+-    usize                     idx, idxInNuma, totalNuma;
+-    bool                      exit = false, searching = true;  // Set before starting std::thread
+-    NativeThread              stdThread;
++#if !defined(PIKAFISH_SINGLE_THREAD)
++    std::mutex              mutex;
++    std::condition_variable cv;
++#endif
++    usize idx, idxInNuma, totalNuma;
++    // Native builds start a pthread before the constructor body runs.
++    // The single-thread build never starts one, so searching begins false.
++#if defined(PIKAFISH_SINGLE_THREAD)
++    bool exit = false, searching = false;
++#else
++    bool         exit = false, searching = true;
++    NativeThread stdThread;
++#endif
+     NumaReplicatedAccessToken numaAccessToken;
+ };
+ 
+diff --git a/src/uci.cpp b/src/uci.cpp
+index 286bc7d..3b1d63a 100644
+--- a/src/uci.cpp
++++ b/src/uci.cpp
+@@ -88,6 +88,76 @@ void UCIEngine::init_search_update_listeners() {
+     engine.set_on_verify_network([](const auto& s) { print_info_string(s); });
+ }
+ 
++void UCIEngine::command(const std::string& cmd) {
++    currentCmd = cmd;
++    std::istringstream is(cmd);
++    std::string        token;
++    is >> token;
++
++    if (token == "quit" || token == "stop")
++        engine.stop();
++
++    // The GUI sends 'ponderhit' to tell that the user has played the expected move.
++    // So, 'ponderhit' is sent if pondering was done on the same move that the user
++    // has played. The search should continue, but should also switch from pondering
++    // to the normal search.
++    else if (token == "ponderhit")
++        engine.set_ponderhit(false);
++
++    else if (token == "uci")
++    {
++        sync_cout << "id name " << engine_info(true) << "\n"
++                  << engine.get_options() << sync_endl;
++
++        sync_cout << "uciok" << sync_endl;
++    }
++
++    else if (token == "setoption")
++        setoption(is);
++    else if (token == "go")
++    {
++        // send info strings after the go command is sent for old GUIs and python-chess
++        print_info_string(engine.numa_config_information_as_string());
++        print_info_string(engine.thread_allocation_information_as_string());
++        go(is);
++    }
++    else if (token == "position")
++        position(is);
++    else if (token == "ucinewgame")
++        engine.search_clear();
++    else if (token == "isready")
++        sync_cout << "readyok" << sync_endl;
++
++    // Add custom non-UCI commands, mainly for debugging purposes.
++    else if (token == "flip")
++    {
++        if (auto err = engine.flip())
++            terminate_on_critical_error(err->what());
++    }
++    else if (token == "bench")
++        bench(is);
++    else if (token == BenchmarkCommand)
++        benchmark(is);
++    else if (token == "d")
++        sync_cout << engine.visualize() << sync_endl;
++    else if (token == "eval")
++        engine.trace_eval();
++    else if (token == "compiler")
++        sync_cout << compiler_info() << sync_endl;
++    else if (token == "--help" || token == "help" || token == "--license" || token == "license")
++        sync_cout
++          << "\nPikafish is a powerful xiangqi engine for playing and analyzing."
++             "\nIt is released as free software licensed under the GNU GPLv3 License."
++             "\nPikafish is normally used with a graphical user interface (GUI) and implements"
++             "\nthe Universal Chess Interface (UCI) protocol to communicate with a GUI, an API, etc."
++             "\nFor any further information, visit https://github.com/official-pikafish/Pikafish#readme"
++             "\nor read the corresponding README.md and Copying.txt files distributed along with this program.\n"
++          << sync_endl;
++    else if (!token.empty() && token[0] != '#')
++        sync_cout << "Unknown command: '" << cmd << "'. Type help for more information."
++                  << sync_endl;
++}
++
+ void UCIEngine::loop() {
+     set_console_utf8();
+     std::string token, cmd;
+@@ -101,75 +171,12 @@ void UCIEngine::loop() {
+             && !getline(std::cin, cmd))  // Wait for an input or an end-of-file (EOF) indication
+             cmd = "quit";
+ 
+-        currentCmd = cmd;
+-        std::istringstream is(cmd);
++        command(cmd);
+ 
+-        token.clear();  // Avoid a stale if getline() returns nothing or a blank line
++        std::istringstream is(cmd);
++        token.clear();
+         is >> token;
+ 
+-        if (token == "quit" || token == "stop")
+-            engine.stop();
+-
+-        // The GUI sends 'ponderhit' to tell that the user has played the expected move.
+-        // So, 'ponderhit' is sent if pondering was done on the same move that the user
+-        // has played. The search should continue, but should also switch from pondering
+-        // to the normal search.
+-        else if (token == "ponderhit")
+-            engine.set_ponderhit(false);
+-
+-        else if (token == "uci")
+-        {
+-            sync_cout << "id name " << engine_info(true) << "\n"
+-                      << engine.get_options() << sync_endl;
+-
+-            sync_cout << "uciok" << sync_endl;
+-        }
+-
+-        else if (token == "setoption")
+-            setoption(is);
+-        else if (token == "go")
+-        {
+-            // send info strings after the go command is sent for old GUIs and python-chess
+-            print_info_string(engine.numa_config_information_as_string());
+-            print_info_string(engine.thread_allocation_information_as_string());
+-            go(is);
+-        }
+-        else if (token == "position")
+-            position(is);
+-        else if (token == "ucinewgame")
+-            engine.search_clear();
+-        else if (token == "isready")
+-            sync_cout << "readyok" << sync_endl;
+-
+-        // Add custom non-UCI commands, mainly for debugging purposes.
+-        else if (token == "flip")
+-        {
+-            if (auto err = engine.flip())
+-                terminate_on_critical_error(err->what());
+-        }
+-        else if (token == "bench")
+-            bench(is);
+-        else if (token == BenchmarkCommand)
+-            benchmark(is);
+-        else if (token == "d")
+-            sync_cout << engine.visualize() << sync_endl;
+-        else if (token == "eval")
+-            engine.trace_eval();
+-        else if (token == "compiler")
+-            sync_cout << compiler_info() << sync_endl;
+-        else if (token == "--help" || token == "help" || token == "--license" || token == "license")
+-            sync_cout
+-              << "\nPikafish is a powerful xiangqi engine for playing and analyzing."
+-                 "\nIt is released as free software licensed under the GNU GPLv3 License."
+-                 "\nPikafish is normally used with a graphical user interface (GUI) and implements"
+-                 "\nthe Universal Chess Interface (UCI) protocol to communicate with a GUI, an API, etc."
+-                 "\nFor any further information, visit https://github.com/official-pikafish/Pikafish#readme"
+-                 "\nor read the corresponding README.md and Copying.txt files distributed along with this program.\n"
+-              << sync_endl;
+-        else if (!token.empty() && token[0] != '#')
+-            sync_cout << "Unknown command: '" << cmd << "'. Type help for more information."
+-                      << sync_endl;
+-
+     } while (token != "quit" && cli.argc <= 1);  // The command-line arguments are one-shot
+ }
+ 
+diff --git a/src/uci.h b/src/uci.h
+index bef8a6a..9283e62 100644
+--- a/src/uci.h
++++ b/src/uci.h
+@@ -43,6 +43,9 @@ class UCIEngine {
+     UCIEngine(CommandLine cli);
+ 
+     void loop();
++    // Run one UCI line on the calling thread. Search does not return until it
++    // finishes, which is what a single-threaded Web Worker needs.
++    void command(const std::string& cmd);
+ 
+     static int         to_cp(Value v, const Position& pos);
+     static std::string format_score(const Score& s);

@@ -1,0 +1,34 @@
+Pikafish WebAssembly build used by this page
+=============================================
+
+Engine: Pikafish
+Source: https://github.com/official-pikafish/Pikafish
+Commit: f1b2208ba7fb92f72d5e36f40e17ccf1187fbde0
+Commit date: 2026-12-14 08:47:40 +0800
+Message: Simplify is_pv condition checks after TT probe
+License: GNU General Public License version 3 (see COPYING.txt)
+
+The corresponding source for the binary pikafish.js / pikafish.wasm is that
+commit plus the files in this repository:
+
+- scripts/single-thread.patch
+- scripts/wasm_api.cpp
+- scripts/build-engine.sh
+
+Toolchain: Emscripten 3.1.74
+Target: wasm32, single thread
+
+The build does not use -pthread and does not require SharedArrayBuffer,
+cross-origin isolation, COOP, or COEP. Search runs on the worker thread that
+calls pikafish_command(). That is the setup that can load in iOS Safari.
+iOS Safari 16.4 or later is needed for WebAssembly SIMD, which this build uses.
+
+NNUE: public/engine/pikafish.nnue
+Source: https://github.com/official-pikafish/Networks/releases/download/master-net/pikafish.nnue
+sha256: 071aefc0730e124876a97609a4a75624d62fa5d3155858c9646a1a8272e9e458
+License: NNUE-LICENSE.txt (separate from the GPL)
+
+Rebuild:
+
+    source /path/to/emsdk/emsdk_env.sh
+    npm run build:engine

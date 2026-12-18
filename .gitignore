@@ -1,0 +1,5 @@
+node_modules
+dist
+.pikafish-src
+*.log
+.DS_Store
