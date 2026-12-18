@@ -79,6 +79,7 @@ h1 {
 
 .board {
   position: relative;
+  container-type: inline-size;
   width: min(100%, calc((100dvh - 11.25rem) * 0.9));
   max-height: 100%;
   aspect-ratio: 9 / 10;
@@ -155,16 +156,15 @@ h1 {
   z-index: 2;
   width: 84%;
   height: 84%;
-  max-width: 46px;
-  max-height: 46px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: radial-gradient(circle at 35% 30%, #fffaf1, #f3e2c4 70%);
-  border: 2px solid currentColor;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  border: 0.08em solid currentColor;
+  box-shadow: 0 0.04em 0.08em rgba(0, 0, 0, 0.28);
   font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
-  font-size: clamp(15px, 4.6vw, 26px);
+  /* One board-width query unit is 1% of the board. A cell is 1/9 of that width. */
+  font-size: calc(100cqi / 9 * 0.46);
   font-weight: 700;
   line-height: 1;
 }
@@ -173,25 +173,21 @@ h1 {
 .piece.black { color: var(--black); }
 
 .sq.selected .piece {
-  box-shadow: 0 0 0 3px var(--select), 0 1px 2px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 0 0 0.12em var(--select), 0 0.04em 0.08em rgba(0, 0, 0, 0.28);
 }
 
 .ghost {
   position: fixed;
   z-index: 5;
-  width: 44px;
-  height: 44px;
-  margin-left: -22px;
-  margin-top: -22px;
   pointer-events: none;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: #fffaf1;
-  border: 2px solid currentColor;
-  font-family: "Songti SC", "Noto Serif SC", "STSong", serif;
-  font-size: 22px;
+  border: 0.08em solid currentColor;
+  font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
   font-weight: 700;
+  line-height: 1;
   opacity: 0.92;
 }
 

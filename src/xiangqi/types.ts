@@ -45,8 +45,8 @@ export const PIECE_GLYPH: Record<Piece, string> = {
   K: "帅",
   A: "仕",
   B: "相",
-  N: "傌",
-  R: "俥",
+  N: "马",
+  R: "车",
   C: "炮",
   P: "兵",
   k: "将",
@@ -54,7 +54,7 @@ export const PIECE_GLYPH: Record<Piece, string> = {
   b: "象",
   n: "马",
   r: "车",
-  c: "砲",
+  c: "炮",
   p: "卒",
 };
 

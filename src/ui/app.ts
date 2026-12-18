@@ -353,6 +353,13 @@ function showGhost(x: number, y: number): void {
     ghost = document.createElement("div");
     ghost.className = `ghost ${pieceColor(piece) === "w" ? "red" : "black"}`;
     ghost.textContent = PIECE_GLYPH[piece];
+    const cell = squaresEl.querySelector(".sq")?.getBoundingClientRect().width ?? 40;
+    const disc = cell * 0.84;
+    ghost.style.width = `${disc}px`;
+    ghost.style.height = `${disc}px`;
+    ghost.style.marginLeft = `${-disc / 2}px`;
+    ghost.style.marginTop = `${-disc / 2}px`;
+    ghost.style.fontSize = `${cell * 0.46}px`;
     document.body.append(ghost);
   }
   ghost.style.left = `${x}px`;
