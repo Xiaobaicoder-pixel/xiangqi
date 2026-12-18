@@ -33,7 +33,7 @@ npm run build:engine
 | 许可 | GPL-3，见 `public/engine/COPYING.txt` |
 | 补丁 | `scripts/single-thread.patch`、`scripts/wasm_api.cpp` |
 | 工具链 | Emscripten 3.1.74，wasm32，单线程 |
-| 权重 | 官方 `master-net` 的 `pikafish.nnue` |
+| 权重 | 官方 `master-net` 的 `pikafish.nnue`，放在 `public/__cursor/assets/`（不进 git），页面从 `/__cursor/assets/pikafish.nnue` 读取 |
 | 权重校验 | sha256 `071aefc0730e124876a97609a4a75624d62fa5d3155858c9646a1a8272e9e458` |
 | 权重许可 | `public/engine/NNUE-LICENSE.txt`（合法使用，未经许可不得商用，和 GPL 分开） |
 

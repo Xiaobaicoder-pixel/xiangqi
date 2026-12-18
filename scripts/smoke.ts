@@ -8,7 +8,18 @@ interface Engine {
   FS: { writeFile: (path: string, data: Uint8Array) => void };
 }
 
-const net = new Uint8Array(readFileSync(new URL("../public/engine/pikafish.nnue", import.meta.url)));
+function netFile(): URL {
+  const asset = new URL("../public/__cursor/assets/pikafish.nnue", import.meta.url);
+  const legacy = new URL("../public/engine/pikafish.nnue", import.meta.url);
+  try {
+    readFileSync(asset);
+    return asset;
+  } catch {
+    return legacy;
+  }
+}
+
+const net = new Uint8Array(readFileSync(netFile()));
 const engine = (await createPikafish({
   locateFile: (path: string) => new URL(`../public/engine/${path}`, import.meta.url).href,
 })) as Engine;

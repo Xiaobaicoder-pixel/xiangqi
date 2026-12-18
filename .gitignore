@@ -3,3 +3,5 @@ dist
 .pikafish-src
 *.log
 .DS_Store
+public/__cursor/assets/
+public/engine/*.nnue

@@ -23,7 +23,11 @@ cross-origin isolation, COOP, or COEP. Search runs on the worker thread that
 calls pikafish_command(). That is the setup that can load in iOS Safari.
 iOS Safari 16.4 or later is needed for WebAssembly SIMD, which this build uses.
 
-NNUE: public/engine/pikafish.nnue
+NNUE: public/__cursor/assets/pikafish.nnue
+Served at: /__cursor/assets/pikafish.nnue
+The file is the official net and is not committed (it is larger than the site
+upload). A local copy at public/engine/pikafish.nnue is used only if the
+assets path is missing. Do not replace it with a different net.
 Source: https://github.com/official-pikafish/Networks/releases/download/master-net/pikafish.nnue
 sha256: 071aefc0730e124876a97609a4a75624d62fa5d3155858c9646a1a8272e9e458
 License: NNUE-LICENSE.txt (separate from the GPL)

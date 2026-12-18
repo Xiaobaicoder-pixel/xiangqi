@@ -43,7 +43,7 @@ export class EngineClient {
       type: "init",
       jsUrl: `${origin}/engine/pikafish.js`,
       wasmUrl: `${origin}/engine/pikafish.wasm`,
-      netUrl: `${origin}/engine/pikafish.nnue`,
+      netUrl: `${origin}/__cursor/assets/pikafish.nnue`,
     });
   }
 

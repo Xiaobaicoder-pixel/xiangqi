@@ -48,8 +48,19 @@ async function readNet(url: string): Promise<Uint8Array> {
   return bytes;
 }
 
+async function loadNet(url: string): Promise<Uint8Array> {
+  try {
+    return await readNet(url);
+  } catch (error) {
+    const fallback = new URL(url);
+    if (fallback.pathname !== "/__cursor/assets/pikafish.nnue") throw error;
+    fallback.pathname = "/engine/pikafish.nnue";
+    return await readNet(fallback.href);
+  }
+}
+
 async function boot(message: Extract<Inbound, { type: "init" }>): Promise<void> {
-  const net = await readNet(message.netUrl);
+  const net = await loadNet(message.netUrl);
   const imported = (await import(/* @vite-ignore */ message.jsUrl)) as {
     default: CreatePikafish;
   };
